@@ -506,8 +506,7 @@ class ParsedResult(object):
 
     def search(self, value, options=None):
         interpreter = visitor.TreeInterpreter(options)
-        result = interpreter.visit(self.parsed, value)
-        return result
+        return interpreter.execute(self.parsed, value)
 
     def _render_dot_file(self):
         """Render the parsed AST as a dot file.

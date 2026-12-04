@@ -2,6 +2,7 @@ import operator
 
 from jmespath import functions
 from jmespath.compat import string_type
+from jmespath.privacy import PrivateFieldGuard
 from numbers import Number
 
 
@@ -58,7 +59,8 @@ def _is_actual_number(x):
 
 class Options(object):
     """Options to control how a JMESPath function is evaluated."""
-    def __init__(self, dict_cls=None, custom_functions=None):
+    def __init__(self, dict_cls=None, custom_functions=None,
+                 private_fields=None):
         #: The class to use when creating a dict.  The interpreter
         #  may create dictionaries during the evaluation of a JMESPath
         #  expression.  For example, a multi-select hash will
@@ -69,6 +71,34 @@ class Options(object):
         #  have predictable key ordering.
         self.dict_cls = dict_cls
         self.custom_functions = custom_functions
+
+        #: A fixed list of field names whose values must not be returned.
+        #  The list is copied so later changes to the caller's list do not
+        #  affect an Options instance.  None or an empty list disables
+        #  private-field protection.
+        self.private_fields = self._validate_private_fields(private_fields)
+
+        if self.private_fields and (dict_cls is not None or
+                                    custom_functions is not None):
+            raise ValueError(
+                "private_fields protection requires dict_cls and "
+                "custom_functions to be None")
+
+    @staticmethod
+    def _validate_private_fields(private_fields):
+        if private_fields is None:
+            return None
+        if not isinstance(private_fields, list):
+            raise ValueError(
+                "private_fields must be a list of non-empty strings")
+
+        validated_fields = []
+        for field_name in private_fields:
+            if not isinstance(field_name, string_type) or not field_name:
+                raise ValueError(
+                    "every private field name must be a non-empty string")
+            validated_fields.append(field_name)
+        return validated_fields
 
 
 class _Expression(object):
@@ -115,12 +145,21 @@ class TreeInterpreter(Visitor):
         if options is None:
             options = Options()
         self._options = options
+        self._private_guard = PrivateFieldGuard(
+            getattr(options, 'private_fields', None))
         if options.dict_cls is not None:
             self._dict_cls = self._options.dict_cls
         if options.custom_functions is not None:
             self._functions = self._options.custom_functions
         else:
             self._functions = functions.Functions()
+
+    def execute(self, node, value):
+        """Evaluate one complete search and enforce result privacy."""
+        self._private_guard.prepare(value)
+        result = self.visit(node, value)
+        self._private_guard.assert_public(result)
+        return result
 
     def default_visit(self, node, *args, **kwargs):
         raise NotImplementedError(node['type'])
@@ -132,6 +171,7 @@ class TreeInterpreter(Visitor):
         return result
 
     def visit_field(self, node, value):
+        self._private_guard.check_field_access(value, node['value'])
         try:
             return value.get(node['value'])
         except AttributeError:
@@ -140,17 +180,16 @@ class TreeInterpreter(Visitor):
     def visit_comparator(self, node, value):
         # Common case: comparator is == or !=
         comparator_func = self.COMPARATOR_FUNC[node['value']]
+        left = self.visit(node['children'][0], value)
+        self._private_guard.assert_public(left)
+        right = self.visit(node['children'][1], value)
+        self._private_guard.assert_public(right)
         if node['value'] in self._EQUALITY_OPS:
-            return comparator_func(
-                self.visit(node['children'][0], value),
-                self.visit(node['children'][1], value)
-            )
+            return comparator_func(left, right)
         else:
             # Ordering operators are only valid for numbers.
             # Evaluating any other type with a comparison operator
             # will yield a None value.
-            left = self.visit(node['children'][0], value)
-            right = self.visit(node['children'][1], value)
             num_types = (int, float)
             if not (_is_comparable(left) and
                     _is_comparable(right)):
@@ -168,6 +207,8 @@ class TreeInterpreter(Visitor):
         for child in node['children']:
             current = self.visit(child, value)
             resolved_args.append(current)
+        self._private_guard.check_function_arguments(
+            node['value'], resolved_args)
         return self._functions.call_function(node['value'], resolved_args)
 
     def visit_filter_projection(self, node, value):
@@ -282,12 +323,13 @@ class TreeInterpreter(Visitor):
 
     def visit_value_projection(self, node, value):
         base = self.visit(node['children'][0], value)
+        self._private_guard.check_direct_entries(base)
         try:
-            base = base.values()
+            base_values = base.values()
         except AttributeError:
             return None
         collected = []
-        for element in base:
+        for element in base_values:
             current = self.visit(node['children'][1], element)
             if current is not None:
                 collected.append(current)

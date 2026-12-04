@@ -101,6 +101,36 @@ of your dict keys.  To do this you can use either of these options:
     ...               jmespath.Options(dict_cls=collections.OrderedDict))
 
 
+Private Fields
+~~~~~~~~~~~~~~
+
+Use ``private_fields`` to prevent configured input field values from appearing
+in query results:
+
+.. code:: python
+
+    options = jmespath.Options(private_fields=["password", "ssn"])
+    data = {
+        "users": [
+            {"id": 1, "name": "Ada", "password": "secret"},
+            {"id": 2, "name": "Grace", "ssn": "secret-ssn"},
+        ]
+    }
+
+    jmespath.search(
+        "users[*].{id: id, name: name}", data, options=options)
+    # [{"id": 1, "name": "Ada"}, {"id": 2, "name": "Grace"}]
+
+The field list must contain only non-empty strings and is copied when the
+``Options`` object is constructed.  A non-empty list requires
+``dict_cls=None`` and ``custom_functions=None``.  ``None`` or an empty list
+disables protection.  Access to a private input field, an object value
+projection containing one, or a result/argument tree containing private
+entries raises ``PermissionError`` without including private values in the
+exception message.  See ``docs/private-fields.rst`` for the complete rules and
+examples.
+
+
 Custom Functions
 ~~~~~~~~~~~~~~~~
 
