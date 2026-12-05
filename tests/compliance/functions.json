@@ -837,5 +837,52 @@
       "result": [[1, 2, 3, 4], [5, 6, 7, 8, 9]]
     }
   ]
+}, {
+  "given": {
+    "booleans": [true, false],
+    "numbers": [0, 1, 2],
+    "wrapped": [[1], [true], {"a": 1}],
+    "strings": ["a", "b"]
+  },
+  "cases": [
+    {
+      "comment": "booleans are not numbers when searching an array",
+      "expression": "contains(booleans, `1`)",
+      "result": false
+    },
+    {
+      "expression": "contains(numbers, `true`)",
+      "result": false
+    },
+    {
+      "expression": "contains(numbers, `1`)",
+      "result": true
+    },
+    {
+      "expression": "contains(booleans, `false`)",
+      "result": true
+    },
+    {
+      "comment": "structural equality applies to nested elements",
+      "expression": "contains(wrapped, `[true]`)",
+      "result": true
+    },
+    {
+      "expression": "contains(wrapped, `[1]`)",
+      "result": true
+    },
+    {
+      "expression": "contains(wrapped, `[false]`)",
+      "result": false
+    },
+    {
+      "expression": "contains(wrapped, `{\"a\": true}`)",
+      "result": false
+    },
+    {
+      "expression": "contains(strings, `null`)",
+      "result": false
+    }
+  ]
 }
 ]

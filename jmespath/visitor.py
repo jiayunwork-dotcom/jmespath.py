@@ -1,5 +1,6 @@
 import operator
 
+from jmespath import compare
 from jmespath import functions
 from jmespath.compat import string_type
 from jmespath.privacy import PrivateFieldGuard
@@ -7,33 +8,10 @@ from numbers import Number
 
 
 def _equals(x, y):
-    if _is_special_number_case(x, y):
-        return False
-    else:
-        return x == y
-
-
-def _is_special_number_case(x, y):
-    # We need to special case comparing 0 or 1 to
-    # True/False.  While normally comparing any
-    # integer other than 0/1 to True/False will always
-    # return False.  However 0/1 have this:
-    # >>> 0 == True
-    # False
-    # >>> 0 == False
-    # True
-    # >>> 1 == True
-    # True
-    # >>> 1 == False
-    # False
-    #
-    # Also need to consider that:
-    # >>> 0 in [True, False]
-    # True
-    if _is_actual_number(x) and x in (0, 1):
-        return isinstance(y, bool)
-    elif _is_actual_number(y) and y in (0, 1):
-        return isinstance(x, bool)
+    # Structural, JSON-style equality (see jmespath.compare for the full
+    # rules).  Notably 1 == True is false, while nested structures are
+    # compared by value instead of relying on Python's container equality.
+    return compare.equals(x, y)
 
 
 def _is_comparable(x):

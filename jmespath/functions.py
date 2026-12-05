@@ -1,6 +1,7 @@
 import math
 import json
 
+from jmespath import compare
 from jmespath import exceptions
 from jmespath.compat import string_type as STRING_TYPE
 from jmespath.compat import get_methods
@@ -212,7 +213,9 @@ class Functions(metaclass=FunctionRegistry):
 
     @signature({'types': ['array', 'string']}, {'types': []})
     def _func_contains(self, subject, search):
-        return search in subject
+        if isinstance(subject, STRING_TYPE):
+            return search in subject
+        return compare.array_contains(subject, search)
 
     @signature({'types': ['string', 'array', 'object']})
     def _func_length(self, arg):

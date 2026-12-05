@@ -590,5 +590,90 @@
         "result": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
       }
     ]
+  },
+  {
+    "given": {
+      "foo": [
+        {"key": [1]},
+        {"key": [true]},
+        {"key": [0]},
+        {"key": [false]},
+        {"key": {"a": 1}},
+        {"key": {"a": true}},
+        {"key": {"a": 1, "b": 2}},
+        {"key": {"b": 2, "a": 1}}
+      ]
+    },
+    "cases": [
+      {
+        "comment": "boolean vs number mismatch inside an array",
+        "expression": "foo[?key == `[1]`]",
+        "result": [{"key": [1]}]
+      },
+      {
+        "expression": "foo[?key == `[true]`]",
+        "result": [{"key": [true]}]
+      },
+      {
+        "expression": "foo[?key != `[false]`]",
+        "result": [
+          {"key": [1]},
+          {"key": [true]},
+          {"key": [0]},
+          {"key": {"a": 1}},
+          {"key": {"a": true}},
+          {"key": {"a": 1, "b": 2}},
+          {"key": {"b": 2, "a": 1}}
+        ]
+      },
+      {
+        "comment": "boolean vs number mismatch inside an object",
+        "expression": "foo[?key == `{\"a\": 1}`]",
+        "result": [
+          {"key": {"a": 1}}
+        ]
+      },
+      {
+        "expression": "foo[?key == `{\"a\": true}`]",
+        "result": [{"key": {"a": true}}]
+      },
+      {
+        "comment": "object key order does not affect equality",
+        "expression": "foo[?key == `{\"a\": 1, \"b\": 2}`]",
+        "result": [
+          {"key": {"a": 1, "b": 2}},
+          {"key": {"b": 2, "a": 1}}
+        ]
+      }
+    ]
+  },
+  {
+    "given": {
+      "left": [1, true, {"a": 1}, null, "x"],
+      "right": [1.0, true, {"a": 1}, null, "x"]
+    },
+    "cases": [
+      {
+        "comment": "numeric values compare equal across int and float",
+        "expression": "left == right",
+        "result": true
+      }
+    ]
+  },
+  {
+    "given": {
+      "left": [1, true, {"a": 1}],
+      "right": [true, 1, {"a": true}]
+    },
+    "cases": [
+      {
+        "expression": "left == right",
+        "result": false
+      },
+      {
+        "expression": "left != right",
+        "result": true
+      }
+    ]
   }
 ]

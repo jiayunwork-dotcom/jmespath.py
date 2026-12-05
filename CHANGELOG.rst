@@ -1,3 +1,15 @@
+1.0.1
+=====
+
+* Fix ``==``/``!=`` and the array form of ``contains()`` to use structural
+  JSON equality at every depth.  Booleans no longer compare equal to the
+  numbers ``0``/``1`` inside arrays or objects, arrays are compared
+  positionally and objects by their string keys.  Comparisons are now
+  iterative, support input trees deeper than the recursion limit, traverse
+  shared sub-objects only once and raise ``ValueError`` when either operand
+  contains a reachable circular reference.
+
+
 1.0.0
 =====
 
